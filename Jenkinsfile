@@ -1,47 +1,36 @@
 
 pipeline {
-
-    // Jenkins can execute this pipeline on any available agent.
     agent any
 
-    // Add timestamps and prevent simultaneous builds of this job.
     options {
         timestamps()
         disableConcurrentBuilds()
     }
 
-    // Environment variables available to pipeline steps.
     environment {
         JAVA_HOME = '/usr/lib/jvm/java-17-openjdk-amd64'
         MAVEN_HOME = '/opt/apache-maven-3.9.9'
-
         PATH = '/opt/apache-maven-3.9.9/bin:/usr/lib/jvm/java-17-openjdk-amd64/bin:/usr/bin:/usr/local/bin:/bin'
     }
 
     stages {
 
-        // STAGE 1: CHECKOUT
         stage('Git Checkout') {
             steps {
                 echo 'Checking out SpringERP source code'
-
                 checkout scm
-
                 sh 'git rev-parse --short HEAD'
             }
         }
 
-        // STAGE 2: VERIFY PROJECT
         stage('Verify Project Structure') {
             steps {
                 sh 'test -f backend/pom.xml'
                 sh 'test -f frontend/package.json'
-
                 echo 'Backend and frontend project files found.'
             }
         }
 
-        // STAGE 3: BACKEND CONFIGURATION
         stage('Prepare Maven Configuration') {
             steps {
                 dir('backend') {
@@ -54,7 +43,6 @@ pipeline {
             }
         }
 
-        // STAGE 4: BACKEND BUILD
         stage('Backend Build') {
             steps {
                 dir('backend') {
@@ -65,7 +53,6 @@ pipeline {
             }
         }
 
-        // STAGE 5: BACKEND TEST REPORTS
         stage('Publish Backend Test Results') {
             steps {
                 junit(
@@ -75,19 +62,16 @@ pipeline {
             }
         }
 
-        // STAGE 6: BACKEND ARTIFACT
         stage('Archive Backend Artifact') {
             steps {
                 archiveArtifacts(
                     artifacts: 'backend/target/*.jar',
                     fingerprint: true
                 )
-
                 echo 'Backend JAR archived.'
             }
         }
 
-        // STAGE 7: FRONTEND DEPENDENCIES
         stage('Install Frontend Dependencies') {
             steps {
                 dir('frontend') {
@@ -98,57 +82,63 @@ pipeline {
             }
         }
 
-        // STAGE 8: FRONTEND TESTS
         stage('Frontend Tests') {
             steps {
                 dir('frontend') {
-                    // A missing test suite or any failing test must fail the CI pipeline.
                     sh 'npm test -- --reporter=default'
                 }
             }
         }
 
-        // STAGE 9: FRONTEND CODE QUALITY
         stage('Frontend Code Quality') {
             steps {
                 dir('frontend') {
-                    // Do not convert lint failures or missing configuration into warnings.
                     sh 'npm run lint'
                 }
             }
         }
 
-        // STAGE 10: FRONTEND PRODUCTION BUILD
         stage('Frontend Production Build') {
             steps {
                 dir('frontend') {
-                    sh 'npm run build'
+                    withEnv(['VITE_API_BASE_URL=/api/v1']) {
+                        sh 'npm run build'
+                    }
                 }
             }
         }
 
-        // STAGE 11: FRONTEND ARTIFACT
         stage('Archive Frontend Artifact') {
             steps {
                 archiveArtifacts(
                     artifacts: 'frontend/dist/**',
                     fingerprint: true
                 )
-
                 echo 'Frontend production files archived.'
+            }
+        }
+
+        stage('Deploy Application') {
+            steps {
+                echo 'Starting SpringERP deployment'
+
+                sh '''
+                    sudo -n /usr/local/sbin/deploy-spring-erp \
+                        "$WORKSPACE" "$BUILD_NUMBER"
+                '''
+
+                echo 'SpringERP deployment completed.'
             }
         }
     }
 
-    // POST-BUILD ACTIONS
     post {
-
         success {
-            echo 'SpringERP CI Pipeline completed successfully!'
+            echo 'SpringERP CI/CD Pipeline completed successfully!'
         }
 
         failure {
-            echo 'SpringERP CI Pipeline failed. Check the failed stage.'
+            echo 'SpringERP CI/CD Pipeline failed. Check the failed stage.'
         }
 
         always {
