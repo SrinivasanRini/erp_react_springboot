@@ -1,0 +1,45 @@
+name: springerp-d
+
+services:
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: spring_erp
+      MYSQL_USER: springerp_app
+      MYSQL_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?set DB_ROOT_PASSWORD in .env}
+    volumes:
+      - dbdata:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 5s
+      retries: 30
+
+  backend:
+    image: ${DOCKERHUB_USER:-local}/springerp-backend:${TAG:-v1}
+    build: ../backend
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      PROD_DB_URL: jdbc:mysql://mysql:3306/spring_erp
+      PROD_DB_USERNAME: springerp_app
+      PROD_DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+    ports:
+      - "127.0.0.1:8090:8080"
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  frontend:
+    image: ${DOCKERHUB_USER:-local}/springerp-frontend:${TAG:-v1}
+    build: ../frontend
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8085:80"
+    depends_on:
+      - backend
+
+volumes:
+  dbdata:
