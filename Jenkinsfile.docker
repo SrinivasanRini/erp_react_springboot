@@ -10,7 +10,7 @@ pipeline {
         JAVA_HOME = '/usr/lib/jvm/java-17-openjdk-amd64'
         PATH = '/opt/apache-maven-3.9.9/bin:/usr/lib/jvm/java-17-openjdk-amd64/bin:/usr/bin:/usr/local/bin:/bin'
 
-        DOCKERHUB_USER = 'YOUR_DOCKERHUB_USERNAME'
+        DOCKERHUB_USER = 'srinidevops5'
         BACKEND_IMAGE  = "${DOCKERHUB_USER}/springerp-backend"
         FRONTEND_IMAGE = "${DOCKERHUB_USER}/springerp-frontend"
         IMAGE_TAG      = "build-${BUILD_NUMBER}"
